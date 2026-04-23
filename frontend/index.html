@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kick Clip Automation</title>
+  <style>
+    :root {
+      --bg: #0d0d14;
+      --card: #16161f;
+      --card2: #1e1e2b;
+      --border: #2a2a3e;
+      --accent: #53fc18;
+      --accent-dim: #2a7d0c;
+      --yellow: #facc15;
+      --text: #f0f0f4;
+      --muted: #8888a0;
+      --error: #f87171;
+      --radius: 10px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 20px 32px;
+      border-bottom: 1px solid var(--border);
+      background: #10101a;
+    }
+    header .logo {
+      width: 38px; height: 38px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: grid; place-items: center;
+      font-size: 20px;
+    }
+    header h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: .02em; }
+    header span { color: var(--accent); }
+
+    /* ── Main layout ── */
+    main { max-width: 1200px; margin: 0 auto; padding: 32px 24px; }
+
+    /* ── Search bar ── */
+    .search-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 24px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      margin-bottom: 28px;
+    }
+    .field { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 180px; }
+    .field label { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .field input, .field select {
+      background: var(--card2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: .95rem;
+      outline: none;
+      transition: border-color .15s;
+    }
+    .field input:focus, .field select:focus { border-color: var(--accent); }
+    .field select { cursor: pointer; }
+
+    .btn {
+      padding: 10px 22px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-size: .95rem;
+      font-weight: 600;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #0a1a04; }
+    .btn-secondary { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: #7f1d1d; color: #fca5a5; }
+
+    /* ── Clips section ── */
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .section-header h2 { font-size: 1rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    /* ── Clips grid ── */
+    #clips-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 36px;
+    }
+    .clip-card {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color .15s, transform .15s;
+      position: relative;
+    }
+    .clip-card:hover { transform: translateY(-2px); }
+    .clip-card.selected { border-color: var(--accent); }
+    .clip-card .check {
+      position: absolute;
+      top: 10px; right: 10px;
+      width: 24px; height: 24px;
+      border-radius: 50%;
+      background: rgba(0,0,0,.6);
+      border: 2px solid rgba(255,255,255,.3);
+      display: grid; place-items: center;
+      font-size: 13px;
+      transition: background .15s, border-color .15s;
+    }
+    .clip-card.selected .check { background: var(--accent); border-color: var(--accent); color: #0a1a04; }
+    .clip-card .thumb-wrap {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      background: var(--card2);
+      overflow: hidden;
+    }
+    .clip-card .thumb-wrap img {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .clip-card .thumb-wrap .no-thumb {
+      width: 100%; height: 100%;
+      display: grid; place-items: center;
+      font-size: 2rem; color: var(--muted);
+    }
+    .clip-card .duration {
+      position: absolute;
+      bottom: 6px; right: 8px;
+      background: rgba(0,0,0,.75);
+      color: #fff;
+      font-size: .72rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .clip-card .info { padding: 12px; }
+    .clip-card .info .title {
+      font-size: .85rem;
+      font-weight: 600;
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+    .clip-card .info .meta { font-size: .75rem; color: var(--muted); display: flex; gap: 10px; }
+
+    /* ── Empty / loader states ── */
+    .state-msg {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+    .spinner {
+      display: inline-block;
+      width: 28px; height: 28px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle;
+      margin-right: 10px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Processing panel ── */
+    #processing-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 32px;
+      display: none;
+    }
+    #processing-panel h2 { font-size: 1rem; font-weight: 700; margin-bottom: 18px; color: var(--accent); }
+    .progress-overall {
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+    .progress-overall .bar {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 3px;
+      transition: width .4s ease;
+    }
+    .job-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 0;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .job-item .step-label { font-size: .82rem; color: var(--muted); flex: 1; min-width: 140px; }
+    .job-item .job-title { font-size: .88rem; font-weight: 600; min-width: 160px; max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .job-item .job-actions { display: flex; gap: 8px; }
+    .badge {
+      font-size: .72rem; font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 20px;
+      white-space: nowrap;
+    }
+    .badge-processing { background: #1e3a5f; color: #93c5fd; }
+    .badge-done { background: #14532d; color: #86efac; }
+    .badge-error { background: #450a0a; color: var(--error); }
+    .badge-pending { background: var(--card2); color: var(--muted); }
+
+    /* ── Processed clips ── */
+    #results-section { display: none; margin-bottom: 40px; }
+    .result-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .result-card .hook-text {
+      font-size: .8rem;
+      color: var(--yellow);
+      font-weight: 700;
+      letter-spacing: .03em;
+    }
+    .result-card .r-title { font-size: .9rem; font-weight: 600; flex: 1; min-width: 120px; }
+    .result-card .r-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    /* ── Preview modal ── */
+    #modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.85);
+      display: none;
+      place-items: center;
+      z-index: 100;
+    }
+    #modal-overlay.open { display: grid; }
+    #modal-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      max-width: 480px;
+      width: 92vw;
+    }
+    #modal-box video {
+      width: 100%;
+      border-radius: 8px;
+      background: #000;
+      max-height: 70vh;
+    }
+    #modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    /* ── Error toast ── */
+    #toast {
+      position: fixed;
+      bottom: 24px; left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #450a0a;
+      color: var(--error);
+      border: 1px solid #7f1d1d;
+      border-radius: 8px;
+      padding: 12px 24px;
+      font-size: .9rem;
+      font-weight: 600;
+      transition: transform .3s;
+      z-index: 200;
+      max-width: 480px;
+      text-align: center;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🎬</div>
+  <h1>Kick Clip <span>Automation</span></h1>
+</header>
+
+<main>
+
+  <!-- Search -->
+  <div class="search-box">
+    <div class="field" style="flex:2; min-width:220px;">
+      <label>Nom du streamer Kick</label>
+      <input id="streamer-input" type="text" placeholder="ex: xqc, ninja, trainwreck…"
+             autocomplete="off" spellcheck="false" />
+    </div>
+    <div class="field">
+      <label>Trier par</label>
+      <select id="sort-select">
+        <option value="view">Vues</option>
+        <option value="date">Date</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Période</label>
+      <select id="time-select">
+        <option value="day">Aujourd'hui</option>
+        <option value="week">Cette semaine</option>
+        <option value="month" selected>Ce mois</option>
+        <option value="all">Tout le temps</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" id="search-btn" onclick="searchClips()">
+      Rechercher
+    </button>
+  </div>
+
+  <!-- Clips section -->
+  <div id="clips-section" style="display:none;">
+    <div class="section-header">
+      <h2 id="clips-count">Clips</h2>
+      <div class="actions">
+        <button class="btn btn-secondary" onclick="selectAll()">Tout sélectionner</button>
+        <button class="btn btn-secondary" onclick="selectNone()">Désélectionner</button>
+        <button class="btn btn-primary" id="process-btn" onclick="processSelected()" disabled>
+          ▶ Monter les clips sélectionnés
+        </button>
+      </div>
+    </div>
+    <div id="clips-grid"></div>
+  </div>
+
+  <!-- Processing panel -->
+  <div id="processing-panel">
+    <h2>⚙ Traitement en cours…</h2>
+    <div class="progress-overall"><div class="bar" id="overall-bar" style="width:0%"></div></div>
+    <div id="job-list"></div>
+  </div>
+
+  <!-- Results -->
+  <div id="results-section">
+    <div class="section-header">
+      <h2>Clips prêts à poster</h2>
+    </div>
+    <div id="results-list"></div>
+  </div>
+
+</main>
+
+<!-- Preview modal -->
+<div id="modal-overlay" onclick="closeModal(event)">
+  <div id="modal-box">
+    <video id="modal-video" controls playsinline></video>
+    <div id="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModalForce()">Fermer</button>
+      <a id="modal-dl-btn" class="btn btn-primary" href="#" download>⬇ Télécharger</a>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+  // ── State ─────────────────────────────────────────────────────────────────
+  let allClips = [];
+  const selected = new Set();
+  let pollTimer = null;
+  let currentJobId = null;
+  let processedClips = [];
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  function fmt(n) {
+    if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
+    if (n >= 1_000) return (n / 1_000).toFixed(0) + 'k';
+    return String(n);
+  }
+  function fmtDuration(s) {
+    const m = Math.floor(s / 60);
+    const sec = String(Math.floor(s % 60)).padStart(2, '0');
+    return `${m}:${sec}`;
+  }
+  function toast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 4000);
+  }
+  function setSearching(on) {
+    document.getElementById('search-btn').disabled = on;
+    document.getElementById('search-btn').textContent = on ? 'Chargement…' : 'Rechercher';
+  }
+
+  // ── Search ────────────────────────────────────────────────────────────────
+  document.getElementById('streamer-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') searchClips();
+  });
+
+  async function searchClips() {
+    const streamer = document.getElementById('streamer-input').value.trim();
+    if (!streamer) { toast('Entrez un nom de streamer.'); return; }
+    const sort = document.getElementById('sort-select').value;
+    const time = document.getElementById('time-select').value;
+
+    setSearching(true);
+    selected.clear();
+
+    const grid = document.getElementById('clips-grid');
+    grid.innerHTML = '<div class="state-msg"><span class="spinner"></span>Chargement des clips…</div>';
+    document.getElementById('clips-section').style.display = 'block';
+    document.getElementById('process-btn').disabled = true;
+
+    try {
+      const res = await fetch(`/api/clips/${encodeURIComponent(streamer)}?sort=${sort}&time=${time}`);
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Erreur inconnue');
+      allClips = data.clips;
+      renderClips(allClips);
+    } catch (err) {
+      grid.innerHTML = `<div class="state-msg">❌ ${err.message}</div>`;
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  // ── Render clips ──────────────────────────────────────────────────────────
+  function renderClips(clips) {
+    const grid = document.getElementById('clips-grid');
+    document.getElementById('clips-count').textContent =
+      `${clips.length} clip${clips.length !== 1 ? 's' : ''} trouvé${clips.length !== 1 ? 's' : ''}`;
+
+    if (!clips.length) {
+      grid.innerHTML = '<div class="state-msg">Aucun clip trouvé pour ce streamer / filtre.</div>';
+      return;
+    }
+
+    grid.innerHTML = clips.map(c => `
+      <div class="clip-card ${selected.has(c.id) ? 'selected' : ''}"
+           id="card-${c.id}" onclick="toggleSelect('${c.id}')">
+        <div class="check">${selected.has(c.id) ? '✓' : ''}</div>
+        <div class="thumb-wrap">
+          ${c.thumbnail_url
+            ? `<img src="${c.thumbnail_url}" alt="" loading="lazy" onerror="this.parentElement.innerHTML='<div class=no-thumb>🎬</div>'">`
+            : '<div class="no-thumb">🎬</div>'}
+          ${c.duration ? `<div class="duration">${fmtDuration(c.duration)}</div>` : ''}
+        </div>
+        <div class="info">
+          <div class="title">${escapeHtml(c.title)}</div>
+          <div class="meta">
+            <span>👁 ${fmt(c.views)}</span>
+            ${c.created_at ? `<span>📅 ${c.created_at.slice(0, 10)}</span>` : ''}
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── Selection ─────────────────────────────────────────────────────────────
+  function toggleSelect(id) {
+    if (selected.has(id)) selected.delete(id);
+    else selected.add(id);
+    const card = document.getElementById(`card-${id}`);
+    if (card) {
+      card.classList.toggle('selected', selected.has(id));
+      card.querySelector('.check').textContent = selected.has(id) ? '✓' : '';
+    }
+    document.getElementById('process-btn').disabled = selected.size === 0;
+  }
+  function selectAll() {
+    allClips.forEach(c => {
+      selected.add(c.id);
+      const card = document.getElementById(`card-${c.id}`);
+      if (card) { card.classList.add('selected'); card.querySelector('.check').textContent = '✓'; }
+    });
+    document.getElementById('process-btn').disabled = selected.size === 0;
+  }
+  function selectNone() {
+    allClips.forEach(c => {
+      selected.delete(c.id);
+      const card = document.getElementById(`card-${c.id}`);
+      if (card) { card.classList.remove('selected'); card.querySelector('.check').textContent = ''; }
+    });
+    document.getElementById('process-btn').disabled = true;
+  }
+
+  // ── Processing ────────────────────────────────────────────────────────────
+  async function processSelected() {
+    if (!selected.size) return;
+    const clips = allClips.filter(c => selected.has(c.id));
+
+    document.getElementById('process-btn').disabled = true;
+    document.getElementById('processing-panel').style.display = 'block';
+    document.getElementById('job-list').innerHTML = clips.map(c =>
+      `<div class="job-item" id="job-${c.id}">
+         <span class="job-title">${escapeHtml(c.title)}</span>
+         <span class="badge badge-pending" id="badge-${c.id}">En attente</span>
+         <span class="step-label" id="step-${c.id}"></span>
+         <div class="job-actions" id="jact-${c.id}"></div>
+       </div>`
+    ).join('');
+    document.getElementById('overall-bar').style.width = '0%';
+
+    try {
+      const res = await fetch('/api/process', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clips }),
+      });
+      const { job_id, error } = await res.json();
+      if (error) throw new Error(error);
+      currentJobId = job_id;
+      pollJob();
+    } catch (err) {
+      toast(`Erreur : ${err.message}`);
+      document.getElementById('process-btn').disabled = false;
+    }
+  }
+
+  function pollJob() {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/job/${currentJobId}`);
+        const job = await res.json();
+        updateJobUI(job);
+        if (job.status === 'done') {
+          clearInterval(pollTimer);
+          finishJob(job);
+        }
+      } catch {/* network blip, keep polling */}
+    }, 1800);
+  }
+
+  function updateJobUI(job) {
+    const pct = job.total ? Math.round((job.completed / job.total) * 100) : 0;
+    document.getElementById('overall-bar').style.width = pct + '%';
+
+    // Update each in-flight clip
+    if (job.steps) {
+      Object.entries(job.steps).forEach(([cid, step]) => {
+        const badge = document.getElementById(`badge-${cid}`);
+        const stepEl = document.getElementById(`step-${cid}`);
+        if (!badge) return;
+        if (step.startsWith('Terminé')) {
+          badge.className = 'badge badge-done'; badge.textContent = '✓ Terminé';
+        } else if (step.startsWith('Erreur')) {
+          badge.className = 'badge badge-error'; badge.textContent = '✗ Erreur';
+        } else {
+          badge.className = 'badge badge-processing'; badge.textContent = '⟳';
+        }
+        if (stepEl) stepEl.textContent = step;
+      });
+    }
+    // Mark errors
+    (job.errors || []).forEach(err => {
+      const badge = document.getElementById(`badge-${err.clip_id}`);
+      const step = document.getElementById(`step-${err.clip_id}`);
+      if (badge) { badge.className = 'badge badge-error'; badge.textContent = '✗ Erreur'; }
+      if (step) step.textContent = err.error.slice(0, 80);
+    });
+  }
+
+  function finishJob(job) {
+    processedClips = job.clips || [];
+    document.getElementById('overall-bar').style.width = '100%';
+    renderResults(processedClips);
+    if (job.errors && job.errors.length) {
+      toast(`Terminé avec ${job.errors.length} erreur(s). Voir les clips réussis ci-dessous.`);
+    }
+  }
+
+  // ── Results ───────────────────────────────────────────────────────────────
+  function renderResults(clips) {
+    if (!clips.length) return;
+    document.getElementById('results-section').style.display = 'block';
+    document.getElementById('results-list').innerHTML = clips.map(c => `
+      <div class="result-card">
+        <div style="flex:1; min-width:120px;">
+          <div class="r-title">${escapeHtml(c.title)}</div>
+          <div class="hook-text">${escapeHtml(c.hook)}</div>
+        </div>
+        <div class="r-actions">
+          <button class="btn btn-secondary" onclick="openPreview('${c.filename}', '${c.filename}')">
+            ▶ Prévisualiser
+          </button>
+          <a class="btn btn-primary" href="/api/download/${encodeURIComponent(c.filename)}" download>
+            ⬇ Télécharger
+          </a>
+        </div>
+      </div>
+    `).join('');
+    document.getElementById('results-section').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  // ── Preview modal ─────────────────────────────────────────────────────────
+  function openPreview(filename, dlName) {
+    const video = document.getElementById('modal-video');
+    video.src = `/api/preview/${encodeURIComponent(filename)}`;
+    video.load();
+    document.getElementById('modal-dl-btn').href = `/api/download/${encodeURIComponent(filename)}`;
+    document.getElementById('modal-dl-btn').download = dlName;
+    document.getElementById('modal-overlay').classList.add('open');
+  }
+  function closeModal(e) {
+    if (e.target === document.getElementById('modal-overlay')) closeModalForce();
+  }
+  function closeModalForce() {
+    document.getElementById('modal-video').pause();
+    document.getElementById('modal-video').src = '';
+    document.getElementById('modal-overlay').classList.remove('open');
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModalForce(); });
+</script>
+</body>
+</html>
