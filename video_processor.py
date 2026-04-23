@@ -105,10 +105,14 @@ def process_clip(
             fw, fh, ox, oy,
         )
 
+        # overlay + split = multiple input pads → must use -filter_complex, not -vf
+        # -map '[vout]' selects our processed video; '0:a?' passes audio (optional)
         cmd = [
             'ffmpeg', '-y',
             '-i', input_path,
-            '-vf', vf,
+            '-filter_complex', vf,
+            '-map', '[vout]',
+            '-map', '0:a?',
             '-c:v', 'libx264', '-preset', 'fast', '-crf', '23',
             '-c:a', 'aac', '-b:a', '128k',
             '-movflags', '+faststart',
@@ -149,37 +153,37 @@ def _build_vf(
     # Foreground: scale to fit keeping aspect ratio
     fg_filter = f"scale={fw}:{fh}"
 
-    # Base composite
-    vf = (
-        f"[0:v]split=2[bg_in][fg_in];"
-        f"[bg_in]{bg_filter}[bg];"
-        f"[fg_in]{fg_filter}[fg];"
-        f"[bg][fg]overlay={ox}:{oy}[base];"
-        f"[base]ass='{escaped_ass}'[subbed]"
-    )
+    # Base composite — [vout] is the final labeled output consumed by -map
+    ass_filter = f"ass='{escaped_ass}'"
 
-    # Hook text overlay
     if hook_text and hook_text.strip():
         font_path = _find_font()
         font_arg = f"fontfile='{font_path}':" if font_path else ''
         escaped_hook = _escape_drawtext(hook_text.strip().upper())
-
-        vf += (
-            f";[subbed]drawtext="
-            f"{font_arg}"
+        last_filter = (
+            f"drawtext={font_arg}"
             f"text='{escaped_hook}':"
             f"fontsize={hook_font_size}:"
             f"fontcolor=yellow:"
             f"borderw=5:bordercolor=black@1.0:"
             f"x=(w-text_w)/2:y={hook_y}:"
             f"box=1:boxcolor=black@0.45:boxborderw=14"
-            f"[out]"
+        )
+        vf = (
+            f"[0:v]split=2[bg_in][fg_in];"
+            f"[bg_in]{bg_filter}[bg];"
+            f"[fg_in]{fg_filter}[fg];"
+            f"[bg][fg]overlay={ox}:{oy}[base];"
+            f"[base]{ass_filter}[subbed];"
+            f"[subbed]{last_filter}[vout]"
         )
     else:
-        vf += ";[subbed]copy[out]"
-
-    # We need to reference [out] as the final output — append map later via -map
-    # Actually just remove the [out] alias; FFmpeg uses the last unnamed pad
-    vf = vf.replace(';[subbed]copy[out]', '').replace('[out]', '')
+        vf = (
+            f"[0:v]split=2[bg_in][fg_in];"
+            f"[bg_in]{bg_filter}[bg];"
+            f"[fg_in]{fg_filter}[fg];"
+            f"[bg][fg]overlay={ox}:{oy}[base];"
+            f"[base]{ass_filter}[vout]"
+        )
 
     return vf
